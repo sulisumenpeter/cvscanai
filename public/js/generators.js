@@ -2,8 +2,8 @@
 // These communicate with the independent Serverless APIs.
 
 async function callGeneratorAPI(endpoint, promptType) {
-  const jdText = document.getElementById('jd-text')?.value;
-  const cvText = typeof cvTextContent !== 'undefined' ? cvTextContent : "";
+  const jdText = document.getElementById('jd-text')?.value.trim();
+  const cvText = activeCV();
 
   if (!cvText || !jdText) {
     alert("Please provide both CV and Job Description in the main analyzer tab first.");
@@ -72,9 +72,9 @@ async function generateInterviewQs() {
   if (data) {
     resultBox.classList.remove('hidden');
     let html = '';
-    if (data.technical) html += `<h4 class="font-bold text-gray-900 dark:text-white mt-4">Technical</h4><ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">` + data.technical.map(q => `<li>${q}</li>`).join('') + `</ul>`;
-    if (data.behavioral) html += `<h4 class="font-bold text-gray-900 dark:text-white mt-4">Behavioral</h4><ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">` + data.behavioral.map(q => `<li>${q}</li>`).join('') + `</ul>`;
-    if (data.role_specific) html += `<h4 class="font-bold text-gray-900 dark:text-white mt-4">Role-Specific</h4><ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">` + data.role_specific.map(q => `<li>${q}</li>`).join('') + `</ul>`;
+    if (data.technical) html += `<h4 class="font-bold text-gray-900 dark:text-white mt-4">Technical</h4><ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">` + data.technical.map(q => `<li>${escapeText(q)}</li>`).join('') + `</ul>`;
+    if (data.behavioral) html += `<h4 class="font-bold text-gray-900 dark:text-white mt-4">Behavioral</h4><ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">` + data.behavioral.map(q => `<li>${escapeText(q)}</li>`).join('') + `</ul>`;
+    if (data.role_specific) html += `<h4 class="font-bold text-gray-900 dark:text-white mt-4">Role-Specific</h4><ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">` + data.role_specific.map(q => `<li>${escapeText(q)}</li>`).join('') + `</ul>`;
     resultBox.innerHTML = html;
   }
   
@@ -94,15 +94,15 @@ async function generateJDMatch() {
   if (data) {
     resultBox.classList.remove('hidden');
     resultBox.innerHTML = `
-      <div class="mb-4"><span class="font-bold text-xl text-indigo-600">Match Percentage: ${data.match_percentage}%</span></div>
+      <div class="mb-4"><span class="font-bold text-xl text-indigo-600">Match Percentage: ${escapeText(data.match_percentage)}%</span></div>
       <h4 class="font-bold text-gray-900 dark:text-white mt-2">Matching Skills</h4>
-      <p class="text-gray-700 dark:text-gray-300">${(data.matching_skills || []).join(', ')}</p>
+      <p class="text-gray-700 dark:text-gray-300">${escapeText((data.matching_skills || []).join(', '))}</p>
       <h4 class="font-bold text-gray-900 dark:text-white mt-4">Missing Skills</h4>
-      <p class="text-gray-700 dark:text-gray-300">${(data.missing_skills || []).join(', ')}</p>
+      <p class="text-gray-700 dark:text-gray-300">${escapeText((data.missing_skills || []).join(', '))}</p>
       <h4 class="font-bold text-gray-900 dark:text-white mt-4">Relevant Experience</h4>
-      <p class="text-gray-700 dark:text-gray-300">${data.relevant_experience}</p>
+      <p class="text-gray-700 dark:text-gray-300">${escapeText(data.relevant_experience)}</p>
       <h4 class="font-bold text-gray-900 dark:text-white mt-4">Areas to Strengthen</h4>
-      <p class="text-gray-700 dark:text-gray-300">${data.areas_to_strengthen}</p>
+      <p class="text-gray-700 dark:text-gray-300">${escapeText(data.areas_to_strengthen)}</p>
     `;
   }
   
