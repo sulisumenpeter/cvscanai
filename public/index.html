@@ -475,13 +475,20 @@
 let cvTextContent = "";
 let currentTab = 'upload';
 
-// SANITIZER TO LOCK SCORES
+let uploadVersion = 0;
+
 function sanitizeText(text) {
-  return text
-    .replace(/[^\x20-\x7E\n]/g, '') 
-    .replace(/\s+/g, ' ')            
-    .trim()
-    .toLowerCase();
+  return text.replace(/\r\n?/g, '\n').trim();
+}
+
+function activeCV() {
+  return currentTab === 'paste' ? document.getElementById('cv-text').value.trim() : cvTextContent;
+}
+
+function escapeText(value) {
+  const span = document.createElement('span');
+  span.textContent = String(value);
+  return span.innerHTML;
 }
 
 function showSection(sectionId) {
@@ -547,6 +554,8 @@ function switchTab(mode, btn) {
 async function handleFileSelect(e) {
   const file = e.target.files[0];
   if (!file) return;
+  const version = ++uploadVersion;
+  cvTextContent = '';
   
   document.getElementById('display-file-name').innerText = file.name;
   document.getElementById('cv-file-info').style.display = 'flex';
@@ -566,15 +575,24 @@ async function handleFileSelect(e) {
     } else if (ext === 'docx') {
       const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
       rawText = result.value;
-    } else {
+    } else if (ext === "txt") {
       rawText = await file.text();
+    } else {
+      throw new Error("Unsupported file");
     }
+    if (version !== uploadVersion) return;
     cvTextContent = sanitizeText(rawText);
+    if (!cvTextContent) throw new Error("Empty document");
     showToast("✅ File Processed!");
-  } catch (err) { showToast("⚠️ Error reading file"); }
+  } catch (err) {
+    if (version !== uploadVersion) return;
+    clearFile();
+    showToast("Could not read CV. Try a text PDF, DOCX, TXT or paste your CV.");
+  }
 }
 
 function clearFile() {
+  ++uploadVersion;
   cvTextContent = "";
   document.getElementById('cv-file-input').value = "";
   document.getElementById('cv-file-info').style.display = 'none';
@@ -582,13 +600,11 @@ function clearFile() {
 }
 
 async function analyze() {
-  let cv = currentTab === 'paste' ? document.getElementById('cv-text').value : cvTextContent;
-  let jd = document.getElementById('jd-text').value;
+  const cv = activeCV();
+  const jd = document.getElementById('jd-text').value.trim();
 
   if (!cv || !jd) return alert("Please provide both CV and Job Description");
 
-  cv = sanitizeText(cv);
-  jd = sanitizeText(jd);
 
   const btn = document.getElementById('analyze-btn');
   const btnContent = document.getElementById('analyze-btn-content');
@@ -606,15 +622,16 @@ async function analyze() {
       body: JSON.stringify({ cv, jd })
     });
     
-    const data = await res.json();
-    if (data.error) throw new Error(data.error + (data.debug ? `\n\nDEBUG INFO:\n${data.debug}` : ""));
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || data.error) throw new Error(data?.error || 'Invalid server response');
 
     document.getElementById('results-area').style.display = 'block';
     document.getElementById('score-val').innerText = data.score;
-    document.getElementById('kw-match').innerHTML = data.matched_keywords.map(k => `<span class="kw kw-match">${k}</span>`).join('');
-    document.getElementById('kw-miss').innerHTML = data.missing_keywords.map(k => `<span class="kw kw-miss">${k}</span>`).join('');
+    document.getElementById('kw-match').innerHTML = data.matched_keywords.map(k => `<span class="kw kw-match">${escapeText(k)}</span>`).join('');
+    document.getElementById('kw-miss').innerHTML = data.missing_keywords.map(k => `<span class="kw kw-miss">${escapeText(k)}</span>`).join('');
     document.getElementById('score-desc').innerText = data.strengths[0] || "Consistency stabilized.";
     
+    saveHistoryRecord(data.score, data.matched_keywords, data.missing_keywords, data.strengths[0] || '');
     window.scrollTo({ top: document.getElementById('results-area').offsetTop - 100, behavior: 'smooth' });
   } catch (err) { alert("Analysis failed: " + err.message); }
   finally {

@@ -49,12 +49,21 @@ function renderBookmarks() {
     return;
   }
   
-  container.innerHTML = bookmarks.map(b => `
-    <div class="flex items-center justify-between p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm mb-2">
-      <a href="${b.url}" target="_blank" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">${b.name}</a>
-      <button onclick="toggleBookmark('${b.id}', '${b.name}', '${b.url}')" class="text-xs text-red-500 hover:text-red-700">Remove</button>
-    </div>
-  `).join('');
+  container.replaceChildren();
+  for (const b of bookmarks) {
+    const row = document.createElement('div');
+    row.className = 'flex justify-between p-4 mb-2';
+    const link = document.createElement('a');
+    link.textContent = b.name;
+    if (/^https?:\/\//i.test(b.url)) link.href = b.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    const remove = document.createElement('button');
+    remove.textContent = 'Remove';
+    remove.onclick = () => toggleBookmark(b.id, b.name, b.url);
+    row.append(link, remove);
+    container.append(row);
+  }
 }
 
 // --- Analysis History & CV Versions ---
@@ -68,7 +77,6 @@ function saveHistoryRecord(score, matchKw, missKw, summary) {
     matched: matchKw,
     missing: missKw,
     summary: summary,
-    cvContext: typeof cvTextContent !== 'undefined' ? cvTextContent : "" // Grab global CV state safely
   };
   
   // Keep only the last 10 records
@@ -93,46 +101,14 @@ function renderHistory() {
     <div class="p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm mb-3">
       <div class="flex justify-between items-center mb-2">
         <span class="text-xs text-gray-400">${new Date(h.date).toLocaleString()}</span>
-        <span class="font-bold text-indigo-600 dark:text-indigo-400">Score: ${h.score}</span>
+        <span class="font-bold text-indigo-600 dark:text-indigo-400">Score: ${escapeText(h.score)}</span>
       </div>
-      <p class="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">${h.summary}</p>
+      <p class="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">${escapeText(h.summary)}</p>
     </div>
   `).join('');
 }
 
-// --- Mutation Observer to Safely Read Analyzer Output ---
-// This observes the '#results-area' to see when it becomes visible.
-// When it does, we know an analysis just finished, and we can safely save the history
-// without ever touching or overriding the original `analyze()` function.
 document.addEventListener('DOMContentLoaded', () => {
-  const target = document.getElementById('results-area');
-  if (!target) return;
-  
-  // Render initial state
   renderBookmarks();
   renderHistory();
-  
-  const observer = new MutationObserver((mutations) => {
-    mutations.forEach((mutation) => {
-      if (mutation.attributeName === 'style') {
-        if (target.style.display === 'block') {
-          // The results area just became visible! Capture data safely.
-          try {
-             const score = document.getElementById('score-val')?.innerText || "0";
-             const summary = document.getElementById('score-desc')?.innerText || "";
-             
-             // Extract keywords from DOM safely
-             const matchKw = Array.from(document.querySelectorAll('#kw-match .kw')).map(el => el.innerText);
-             const missKw = Array.from(document.querySelectorAll('#kw-miss .kw')).map(el => el.innerText);
-             
-             saveHistoryRecord(score, matchKw, missKw, summary);
-          } catch (e) {
-             console.error("Safe history capture failed:", e);
-          }
-        }
-      }
-    });
-  });
-  
-  observer.observe(target, { attributes: true });
 });
